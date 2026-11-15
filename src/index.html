@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Datadog Agent</title>
+    <link rel="stylesheet" href="datadog.css">
+    <script src="../base1/cockpit.js"></script>
+    <script src="datadog.js"></script>
+</head>
+<body class="dd-loading">
+    <header class="dd-header">
+        <div class="dd-title">
+            <h1>Datadog Agent</h1>
+            <span id="hdr-state" class="dd-pill">…</span>
+        </div>
+        <nav class="dd-tabs" role="tablist" aria-label="Datadog Agent sections">
+            <button class="dd-tab" role="tab" data-tab="overview">Overview</button>
+            <button class="dd-tab" role="tab" data-tab="config">Configuration</button>
+            <button class="dd-tab" role="tab" data-tab="integrations">Integrations</button>
+            <button class="dd-tab" role="tab" data-tab="logs">Logs</button>
+            <button class="dd-tab" role="tab" data-tab="troubleshoot">Troubleshooting</button>
+        </nav>
+    </header>
+
+    <div id="banners">
+        <div id="limited-banner" class="dd-banner dd-warning" hidden>
+            <strong>Limited access.</strong>
+            Turn on administrative access in Cockpit to change the agent, its configuration or its services.
+        </div>
+        <div id="restart-banner" class="dd-banner dd-info" hidden>
+            <span><strong>Configuration changed.</strong> Restart the agent to apply it.</span>
+            <button id="restart-banner-btn" class="dd-btn dd-primary dd-sm" data-admin>Restart agent</button>
+            <button id="restart-banner-dismiss" class="dd-btn dd-link dd-sm">Dismiss</button>
+        </div>
+    </div>
+
+    <main>
+        <!-- Shown on every tab except Overview when the agent is missing -->
+        <section id="not-installed-msg" class="dd-card dd-empty" hidden>
+            <h2>The Datadog Agent is not installed</h2>
+            <p>Open the <a href="#" id="goto-overview">Overview</a> tab for install instructions.</p>
+        </section>
+
+        <!-- OVERVIEW -->
+        <section id="panel-overview" class="dd-panel" role="tabpanel">
+            <div id="install-card" class="dd-card" hidden>
+                <h2>Install the Datadog Agent</h2>
+                <p>The <code>datadog-agent</code> package was not found on this host. Run Datadog's install script as root, or get a pre-filled command from
+                    <a href="https://app.datadoghq.com/fleet/install-agent/latest?platform=linux" target="_blank" rel="noopener noreferrer">Fleet Automation</a>.</p>
+                <div class="dd-form-row">
+                    <label for="install-site">Datadog site</label>
+                    <select id="install-site"></select>
+                </div>
+                <pre id="install-cmd" class="dd-code"></pre>
+                <p class="dd-muted">Check that your RHEL release is listed on Datadog's
+                    <a href="https://docs.datadoghq.com/agent/supported_platforms/?tab=linux" target="_blank" rel="noopener noreferrer">supported platforms</a> page before you install.</p>
+                <button id="install-recheck" class="dd-btn dd-secondary">Check again</button>
+            </div>
+
+            <div id="overview-body" class="dd-grid">
+                <div class="dd-card">
+                    <div class="dd-card-head">
+                        <h2>Agent</h2>
+                        <div class="dd-actions" id="agent-actions"></div>
+                    </div>
+                    <dl class="dd-dl" id="agent-facts"></dl>
+                </div>
+                <div class="dd-card">
+                    <div class="dd-card-head">
+                        <h2>Health</h2>
+                        <button id="health-refresh" class="dd-btn dd-link dd-sm">Refresh</button>
+                    </div>
+                    <pre id="health-out" class="dd-code dd-short">…</pre>
+                </div>
+                <div class="dd-card dd-span">
+                    <div class="dd-card-head">
+                        <h2>Services</h2>
+                        <button id="services-refresh" class="dd-btn dd-link dd-sm">Refresh</button>
+                    </div>
+                    <div class="dd-table-wrap">
+                        <table class="dd-table">
+                            <thead><tr><th>Service</th><th>State</th><th>At boot</th><th>Since</th><th class="dd-right">Actions</th></tr></thead>
+                            <tbody id="services-body"></tbody>
+                        </table>
+                    </div>
+                    <p class="dd-muted">The trace, process, security and system-probe services are tied to <code>datadog-agent.service</code>. Restarting the main agent restarts them too.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- CONFIGURATION -->
+        <section id="panel-config" class="dd-panel" role="tabpanel" hidden>
+            <div class="dd-card">
+                <div class="dd-card-head">
+                    <h2>Common settings</h2>
+                    <span class="dd-muted"><code>/etc/datadog-agent/datadog.yaml</code></span>
+                </div>
+                <form id="quick-form" class="dd-form">
+                    <div class="dd-form-row">
+                        <label for="q-api-key">API key</label>
+                        <div class="dd-inline">
+                            <input id="q-api-key" type="password" autocomplete="off" spellcheck="false">
+                            <button type="button" id="q-api-reveal" class="dd-btn dd-secondary dd-sm">Show</button>
+                        </div>
+                    </div>
+                    <div class="dd-form-row">
+                        <label for="q-site">Site</label>
+                        <select id="q-site"></select>
+                    </div>
+                    <div class="dd-form-row">
+                        <label for="q-hostname">Hostname</label>
+                        <input id="q-hostname" type="text" placeholder="Detected automatically" spellcheck="false">
+                    </div>
+                    <div class="dd-form-row">
+                        <label for="q-env">Environment (env)</label>
+                        <input id="q-env" type="text" placeholder="for example prod" spellcheck="false">
+                    </div>
+                    <div class="dd-form-row">
+                        <label for="q-tags">Host tags</label>
+                        <input id="q-tags" type="text" placeholder="team:infra, role:db" spellcheck="false">
+                    </div>
+                    <div class="dd-form-row dd-check">
+                        <input id="q-logs" type="checkbox">
+                        <label for="q-logs">Collect logs (<code>logs_enabled</code>)</label>
+                    </div>
+                    <div class="dd-form-row dd-check">
+                        <input id="q-apm" type="checkbox">
+                        <label for="q-apm">APM / trace agent (<code>apm_config.enabled</code>)</label>
+                    </div>
+                    <div class="dd-form-row dd-check">
+                        <input id="q-process" type="checkbox">
+                        <label for="q-process">Live processes (<code>process_config.process_collection.enabled</code>)</label>
+                    </div>
+                    <div class="dd-actions">
+                        <button type="submit" class="dd-btn dd-primary" data-admin>Apply and save</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="dd-card">
+                <div class="dd-card-head">
+                    <h2>datadog.yaml</h2>
+                    <span id="cfg-dirty" class="dd-pill dd-warn" hidden>Unsaved changes</span>
+                </div>
+                <textarea id="cfg-text" class="dd-editor" spellcheck="false" aria-label="datadog.yaml contents"></textarea>
+                <div class="dd-actions">
+                    <button id="cfg-save" class="dd-btn dd-primary" data-admin>Save</button>
+                    <button id="cfg-validate" class="dd-btn dd-secondary">Validate YAML</button>
+                    <button id="cfg-reload" class="dd-btn dd-link">Discard and reload</button>
+                </div>
+                <p class="dd-muted">Each save validates the YAML with the agent's embedded Python, then writes a timestamped backup next to the file (<code>datadog.yaml.bak.YYYYMMDDHHMMSS</code>). The file keeps its owner, mode and SELinux label.</p>
+            </div>
+        </section>
+
+        <!-- INTEGRATIONS -->
+        <section id="panel-integrations" class="dd-panel" role="tabpanel" hidden>
+            <div class="dd-card">
+                <div class="dd-card-head">
+                    <h2>Integrations <span id="int-summary" class="dd-muted"></span></h2>
+                    <div class="dd-inline">
+                        <input id="int-filter" type="search" placeholder="Filter" aria-label="Filter integrations">
+                        <select id="int-state" aria-label="Filter by state">
+                            <option value="">All</option>
+                            <option value="enabled">Enabled</option>
+                            <option value="default">Default</option>
+                            <option value="disabled">Disabled</option>
+                            <option value="available">Available</option>
+                            <option value="autodiscovery">Autodiscovery</option>
+                        </select>
+                        <button id="int-refresh" class="dd-btn dd-link dd-sm">Refresh</button>
+                    </div>
+                </div>
+                <div class="dd-table-wrap">
+                    <table class="dd-table">
+                        <thead><tr><th>Integration</th><th>State</th><th>Files</th><th class="dd-right">Actions</th></tr></thead>
+                        <tbody id="int-body"></tbody>
+                    </table>
+                </div>
+                <p class="dd-muted">Configs live in <code>/etc/datadog-agent/conf.d/&lt;name&gt;.d/</code>. Disabling renames <code>conf.yaml</code> to <code>conf.yaml.disabled</code>. Checks run as <code>dd-agent</code>.</p>
+            </div>
+        </section>
+
+        <!-- LOGS -->
+        <section id="panel-logs" class="dd-panel" role="tabpanel" hidden>
+            <div class="dd-card">
+                <div class="dd-card-head">
+                    <h2>Agent logs</h2>
+                    <div class="dd-inline">
+                        <select id="log-source" aria-label="Log source"></select>
+                        <select id="log-lines" aria-label="Lines">
+                            <option value="100">100 lines</option>
+                            <option value="500" selected>500 lines</option>
+                            <option value="2000">2000 lines</option>
+                        </select>
+                        <label class="dd-check"><input id="log-follow" type="checkbox" checked> Follow</label>
+                        <input id="log-filter" type="search" placeholder="Filter" aria-label="Filter log lines">
+                    </div>
+                </div>
+                <pre id="log-out" class="dd-code dd-log" tabindex="0"></pre>
+            </div>
+        </section>
+
+        <!-- TROUBLESHOOTING -->
+        <section id="panel-troubleshoot" class="dd-panel" role="tabpanel" hidden>
+            <div class="dd-card">
+                <div class="dd-card-head">
+                    <h2>Agent commands</h2>
+                    <div class="dd-inline">
+                        <select id="cmd-select" aria-label="Command">
+                            <option value="status">status</option>
+                            <option value="health">health</option>
+                            <option value="configcheck">configcheck</option>
+                            <option value="diagnose">diagnose</option>
+                            <option value="config">config (runtime)</option>
+                            <option value="hostname">hostname</option>
+                            <option value="version">version</option>
+                        </select>
+                        <button id="cmd-run" class="dd-btn dd-primary dd-sm">Run</button>
+                        <button id="cmd-copy" class="dd-btn dd-secondary dd-sm">Copy</button>
+                    </div>
+                </div>
+                <pre id="cmd-out" class="dd-code dd-log">Choose a command and click Run.</pre>
+            </div>
+
+            <div class="dd-card">
+                <h2>Send a flare to Datadog Support</h2>
+                <p class="dd-muted">A flare collects the agent's logs and configuration (with secrets scrubbed) and uploads them to Datadog Support.</p>
+                <form id="flare-form" class="dd-form">
+                    <div class="dd-form-row">
+                        <label for="flare-case">Case ID (optional)</label>
+                        <input id="flare-case" type="text" inputmode="numeric" pattern="[0-9]*">
+                    </div>
+                    <div class="dd-form-row">
+                        <label for="flare-email">Email</label>
+                        <input id="flare-email" type="email" required>
+                    </div>
+                    <div class="dd-actions">
+                        <button type="submit" class="dd-btn dd-secondary" data-admin>Send flare</button>
+                    </div>
+                </form>
+                <pre id="flare-out" class="dd-code dd-short" hidden></pre>
+            </div>
+        </section>
+    </main>
+
+    <div id="toasts" class="dd-toasts" aria-live="polite"></div>
+</body>
+</html>

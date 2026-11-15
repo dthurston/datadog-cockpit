@@ -1,0 +1,10 @@
+# build output
+rpmbuild/
+*.tar.gz
+*.rpm
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

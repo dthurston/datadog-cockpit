@@ -1,0 +1,29 @@
+{
+    "version": 0,
+    "name": "datadog",
+    "requires": {
+        "cockpit": "300"
+    },
+    "menu": {
+        "index": {
+            "label": "Datadog Agent",
+            "order": 75,
+            "path": "index.html",
+            "keywords": [
+                {
+                    "matches": ["datadog", "agent", "monitoring", "metrics", "apm", "observability", "dd-agent"]
+                }
+            ],
+            "docs": [
+                {
+                    "label": "Datadog Agent on Linux",
+                    "url": "https://docs.datadoghq.com/agent/supported_platforms/linux/"
+                },
+                {
+                    "label": "Agent commands",
+                    "url": "https://docs.datadoghq.com/agent/configuration/agent-commands/"
+                }
+            ]
+        }
+    }
+}
